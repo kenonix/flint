@@ -55,6 +55,7 @@ actual fun WebPreviewPane(
     activeDistro: LinuxDistro?,
     guiBackend: GuiBackend,
     expanded: Boolean,
+    hidden: Boolean,
     onToggleExpand: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier,
@@ -79,6 +80,14 @@ actual fun WebPreviewPane(
     var displayStatus by remember { mutableStateOf<String?>(null) }
     var currentScale by remember { mutableStateOf(1f) }
     var resetZoomAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    // Force noVNC canvas to re-fit cleanly when display returns from keyboard-hidden state
+    LaunchedEffect(hidden, expanded) {
+        if (!hidden) {
+            webViewRef?.requestLayout()
+            webViewRef?.evaluateJavascript("window.dispatchEvent(new Event('resize'));", null)
+        }
+    }
 
     // Auto-reconnect if the built-in display server is already running when opening the pane
     LaunchedEffect(isDisplayMode) {

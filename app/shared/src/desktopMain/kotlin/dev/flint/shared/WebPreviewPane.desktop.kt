@@ -39,6 +39,7 @@ actual fun WebPreviewPane(
     activeDistro: LinuxDistro?,
     guiBackend: GuiBackend,
     expanded: Boolean,
+    hidden: Boolean,
     onToggleExpand: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier,

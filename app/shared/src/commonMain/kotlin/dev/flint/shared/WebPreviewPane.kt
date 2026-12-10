@@ -12,6 +12,7 @@ expect fun WebPreviewPane(
     activeDistro: LinuxDistro?,
     guiBackend: GuiBackend,
     expanded: Boolean,
+    hidden: Boolean = false,
     onToggleExpand: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,

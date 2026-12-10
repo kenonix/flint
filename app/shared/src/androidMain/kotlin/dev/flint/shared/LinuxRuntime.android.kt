@@ -546,11 +546,12 @@ actual object LinuxRuntime {
             val proc = pb.start()
             displayProcess = proc
 
-            // Stream setup logs in background so user sees install progress
+            // Stream setup logs only during startup (stop once port 6080 is ready so websockify logs don't spam UI)
+            val startupDone = java.util.concurrent.atomic.AtomicBoolean(false)
             Thread {
                 runCatching {
                     proc.inputStream.bufferedReader().forEachLine { line ->
-                        if (line.isNotBlank()) {
+                        if (!startupDone.get() && line.isNotBlank()) {
                             onStatus(line.take(90))
                         }
                     }
@@ -561,14 +562,10 @@ actual object LinuxRuntime {
             var ready = false
             repeat(180) {
                 if (!proc.isAlive) {
+                    startupDone.set(true)
                     error("Display server exited early (code ${proc.exitValue()}). Check container network/packages.")
                 }
-                val open = runCatching {
-                    Socket().use { s ->
-                        s.connect(InetSocketAddress("127.0.0.1", 6080), 250)
-                        true
-                    }
-                }.getOrDefault(false)
+                val open = isPortOpen(6080, 250)
                 if (open) {
                     ready = true
                     return@repeat
@@ -576,8 +573,9 @@ actual object LinuxRuntime {
                 delay(1000)
             }
 
+            startupDone.set(true)
             if (!ready) error("Timed out waiting for noVNC on port 6080.")
-            "http://127.0.0.1:6080/vnc.html?autoconnect=true&resize=scale"
+            vncUrl
         }
     }
 

@@ -546,13 +546,14 @@ fun FlintApp(imeVisible: Boolean = false) {
                                 activeDistro = activeDistro,
                                 guiBackend = config.guiBackend,
                                 expanded = previewExpanded,
+                                hidden = terminalTypingMode,
                                 onToggleExpand = { previewExpanded = !previewExpanded },
                                 onClose = {
                                     previewOpen = false
                                     previewExpanded = false
                                 },
                                 modifier = when {
-                                    terminalTypingMode -> Modifier.height(0.dp).fillMaxWidth()
+                                    terminalTypingMode -> Modifier.height(1.dp).fillMaxWidth()
                                     previewExpanded -> Modifier.weight(1f).fillMaxWidth()
                                     else -> Modifier.height(previewHeightDp.dp).fillMaxWidth()
                                 },
