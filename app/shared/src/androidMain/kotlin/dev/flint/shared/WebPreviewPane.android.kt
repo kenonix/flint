@@ -255,6 +255,18 @@ actual fun WebPreviewPane(
                             FrameLayout.LayoutParams.MATCH_PARENT,
                             FrameLayout.LayoutParams.MATCH_PARENT,
                         )
+                        addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+                            val newH = bottom - top
+                            val oldH = oldBottom - oldTop
+                            if (newH > 80 && newH != oldH) {
+                                postDelayed({
+                                    evaluateJavascript(
+                                        "window.dispatchEvent(new Event('resize'));",
+                                        null,
+                                    )
+                                }, 80)
+                            }
+                        }
                         loadUrl(activeUrl)
                     }
                     webViewRef = webView
