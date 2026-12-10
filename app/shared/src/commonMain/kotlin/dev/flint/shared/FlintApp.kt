@@ -125,7 +125,7 @@ private fun languageDotColor(language: CodeLanguage): Color = when (language) {
 }
 
 @Composable
-fun FlintApp() {
+fun FlintApp(imeVisible: Boolean = false) {
     FlintTheme {
         val colors = FlintTheme.colors
         val scope = rememberCoroutineScope()
@@ -331,12 +331,12 @@ fun FlintApp() {
                 .background(colors.surface0),
         ) {
             val isCompact = maxWidth < 720.dp
-            val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-            val terminalTypingMode = isCompact && terminalOpen && (terminalFocused || (imeVisible && !previewExpanded))
+            val effectiveImeVisible = imeVisible || WindowInsets.ime.getBottom(LocalDensity.current) > 0
+            val terminalTypingMode = isCompact && terminalOpen && effectiveImeVisible && terminalFocused
             var sidebarOpen by remember { mutableStateOf(!isCompact) }
 
-            LaunchedEffect(imeVisible) {
-                if (!imeVisible) terminalFocused = false
+            LaunchedEffect(effectiveImeVisible) {
+                if (!effectiveImeVisible) terminalFocused = false
             }
 
             LaunchedEffect(isCompact) {
@@ -614,7 +614,7 @@ fun FlintApp() {
                 }
 
                 // 3. Minimal Bottom Status Bar (hidden when keyboard is open on mobile so extra keys sit flush above keyboard)
-                if (!(isCompact && imeVisible)) {
+                if (!(isCompact && effectiveImeVisible)) {
                     FlintHorizontalHairline()
                     Row(
                         modifier = Modifier

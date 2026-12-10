@@ -13,10 +13,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import dev.flint.shared.FlintApp
 import dev.flint.shared.FlintSettings
 import dev.flint.shared.LinuxRuntime
@@ -35,6 +38,7 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         setContent {
+            val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -42,7 +46,7 @@ class MainActivity : ComponentActivity() {
                     .systemBarsPadding()
                     .imePadding(),
             ) {
-                FlintApp()
+                FlintApp(imeVisible = imeVisible)
             }
         }
     }
