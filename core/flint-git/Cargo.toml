@@ -1,0 +1,7 @@
+[package]
+name = "flint-git"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+# Planned: gix (gitoxide), notify

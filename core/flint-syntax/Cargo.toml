@@ -1,0 +1,7 @@
+[package]
+name = "flint-syntax"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+# Planned: tree-sitter, tree-sitter-rust, tree-sitter-kotlin, etc.

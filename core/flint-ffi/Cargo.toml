@@ -1,0 +1,16 @@
+[package]
+name = "flint-ffi"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+flint-buffer = { path = "../flint-buffer" }
+flint-syntax = { path = "../flint-syntax" }
+flint-search = { path = "../flint-search" }
+flint-lsp = { path = "../flint-lsp" }
+flint-git = { path = "../flint-git" }
+flint-pty = { path = "../flint-pty" }
+# Planned: uniffi (control path) + shared-memory viewport buffer (hot path)

@@ -1,0 +1,18 @@
+[workspace]
+resolver = "2"
+members = [
+    "flint-buffer",
+    "flint-syntax",
+    "flint-search",
+    "flint-lsp",
+    "flint-git",
+    "flint-pty",
+    "flint-ffi",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[workspace.dependencies]
+ropey = "1.6"

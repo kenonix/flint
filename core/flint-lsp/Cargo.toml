@@ -1,0 +1,7 @@
+[package]
+name = "flint-lsp"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+# Planned: tokio, lsp-types, serde, serde_json

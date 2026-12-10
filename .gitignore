@@ -1,0 +1,18 @@
+# Rust
+/core/target/
+**/*.rs.bk
+
+# Gradle / Kotlin / Android
+/app/.gradle/
+/app/build/
+/app/**/build/
+/app/local.properties
+*.iml
+.idea/
+.DS_Store
+
+# Native libraries copied into app resources (keep bundled proot)
+*.so
+!app/androidApp/src/main/jniLibs/**/*.so
+*.dylib
+*.dll
