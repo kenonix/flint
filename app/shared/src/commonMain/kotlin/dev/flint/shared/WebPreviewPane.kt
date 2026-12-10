@@ -4,11 +4,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
 /**
- * Built-in Web / WebGL preview panel (hardware-accelerated Android WebView / Desktop browser launcher).
+ * Built-in Display (noVNC / Xvfb) & Web/WebGL preview panel.
  */
 @Composable
 expect fun WebPreviewPane(
     initialUrl: String,
+    activeDistro: LinuxDistro?,
+    guiBackend: GuiBackend,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 )

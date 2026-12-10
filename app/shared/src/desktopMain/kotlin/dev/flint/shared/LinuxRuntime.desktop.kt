@@ -83,4 +83,13 @@ actual object LinuxRuntime {
         }
         activeProcess = null
     }
+
+    actual fun isBuiltInDisplayRunning(): Boolean = false
+
+    actual suspend fun startBuiltInDisplay(
+        distro: LinuxDistro?,
+        onStatus: (String) -> Unit,
+    ): Result<String> = Result.success("http://127.0.0.1:8080")
+
+    actual fun stopBuiltInDisplay() {}
 }

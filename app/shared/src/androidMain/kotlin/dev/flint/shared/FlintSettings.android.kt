@@ -25,13 +25,13 @@ actual object FlintSettings {
         val p = prefs() ?: return FlintConfig()
         val langId = p.getString(KEY_LANG, AppLanguage.System.id)
         val language = AppLanguage.entries.firstOrNull { it.id == langId } ?: AppLanguage.System
-        val backendId = p.getString(KEY_GUI, GuiBackend.X11.id)
-        val backend = GuiBackend.entries.firstOrNull { it.id == backendId } ?: GuiBackend.X11
+        val backendId = p.getString(KEY_GUI, GuiBackend.BuiltInDisplay.id)
+        val backend = GuiBackend.entries.firstOrNull { it.id == backendId } ?: GuiBackend.BuiltInDisplay
         return FlintConfig(
             language = language,
             multiContainerEnabled = p.getBoolean(KEY_MULTI, false),
             guiBackend = backend,
-            x11Display = p.getString(KEY_X11, ":0") ?: ":0",
+            x11Display = p.getString(KEY_X11, "127.0.0.1:0") ?: "127.0.0.1:0",
             gpuPassthrough = p.getBoolean(KEY_GPU, true),
             webPreviewUrl = p.getString(KEY_WEB_URL, "http://127.0.0.1:8080") ?: "http://127.0.0.1:8080",
         )

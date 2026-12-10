@@ -36,6 +36,10 @@ import java.net.URI
 @Composable
 actual fun WebPreviewPane(
     initialUrl: String,
+    activeDistro: LinuxDistro?,
+    guiBackend: GuiBackend,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier,
 ) {

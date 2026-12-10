@@ -1,16 +1,17 @@
 package dev.flint.shared
 
 enum class GuiBackend(val id: String, val label: String) {
+    BuiltInDisplay("novnc", "Built-in Display"),
+    X11("x11", "External X11"),
+    WebPreview("web", "Web / WebGL"),
     Off("off", "Off"),
-    X11("x11", "X11 (DISPLAY=:0)"),
-    WebPreview("web", "Web / WebGL Preview"),
 }
 
 data class FlintConfig(
     val language: AppLanguage = AppLanguage.System,
     val multiContainerEnabled: Boolean = false,
-    val guiBackend: GuiBackend = GuiBackend.X11,
-    val x11Display: String = ":0",
+    val guiBackend: GuiBackend = GuiBackend.BuiltInDisplay,
+    val x11Display: String = "127.0.0.1:0",
     val gpuPassthrough: Boolean = true,
     val webPreviewUrl: String = "http://127.0.0.1:8080",
 )

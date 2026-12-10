@@ -3,6 +3,7 @@ package dev.flint.shared
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -11,10 +12,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -42,7 +45,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -135,6 +140,10 @@ fun FlintApp() {
         var projectPickerOpen by remember { mutableStateOf(false) }
         var settingsOpen by remember { mutableStateOf(false) }
         var previewOpen by remember { mutableStateOf(false) }
+        var previewExpanded by remember { mutableStateOf(false) }
+        var previewHeightDp by remember { mutableStateOf(300f) }
+        var terminalHeightDp by remember { mutableStateOf(240f) }
+        var terminalFocused by remember { mutableStateOf(false) }
 
         val workspaceFiles = remember {
             mutableStateListOf<DiskFileEntry>().apply {
@@ -322,7 +331,13 @@ fun FlintApp() {
                 .background(colors.surface0),
         ) {
             val isCompact = maxWidth < 720.dp
+            val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+            val terminalTypingMode = isCompact && terminalOpen && (terminalFocused || (imeVisible && !previewExpanded))
             var sidebarOpen by remember { mutableStateOf(!isCompact) }
+
+            LaunchedEffect(imeVisible) {
+                if (!imeVisible) terminalFocused = false
+            }
 
             LaunchedEffect(isCompact) {
                 sidebarOpen = !isCompact
@@ -460,80 +475,128 @@ fun FlintApp() {
                             FlintHorizontalHairline()
                         }
 
-                        // Editor Surface
-                        if (activeFile != null) {
-                            FlintCodeEditor(
-                                value = activeBuffer,
-                                language = activeFile.language,
-                                onValueChange = { updated -> buffers[activeFile.relativePath] = updated },
-                                modifier = Modifier.weight(1f).fillMaxWidth(),
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
-                                    .background(colors.surface0),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                        // Editor Surface (hidden when preview is expanded or terminal is actively typing on mobile)
+                        if (!(previewOpen && previewExpanded) && !terminalTypingMode) {
+                            if (activeFile != null) {
+                                FlintCodeEditor(
+                                    value = activeBuffer,
+                                    language = activeFile.language,
+                                    onValueChange = { updated -> buffers[activeFile.relativePath] = updated },
+                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .background(colors.surface0),
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    Text(
-                                        text = s.noFileOpen,
-                                        color = colors.textSecondary,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Medium,
-                                    )
-                                    FlintStatusChip(
-                                        label = s.openQuickSearch,
-                                        icon = FlintIconType.Search,
-                                        onClick = { paletteOpen = true },
-                                    )
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Text(
+                                            text = s.noFileOpen,
+                                            color = colors.textSecondary,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                        FlintStatusChip(
+                                            label = s.openQuickSearch,
+                                            icon = FlintIconType.Search,
+                                            onClick = { paletteOpen = true },
+                                        )
+                                    }
                                 }
                             }
                         }
 
-                        // Built-in Web / WebGL Preview Pane
+                        // Built-in Display (noVNC) / Web / WebGL Preview Pane
+                        // Kept alive at 0.dp while typing in terminal so the WebView/noVNC WebSocket NEVER disconnects!
                         if (previewOpen) {
-                            FlintHorizontalHairline()
+                            if (!previewExpanded && !terminalTypingMode) {
+                                // Drag handle bar to resize display height smoothly
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(14.dp)
+                                        .background(colors.surface1)
+                                        .pointerInput(Unit) {
+                                            detectVerticalDragGestures { _, dragAmount ->
+                                                val deltaDp = dragAmount / density
+                                                previewHeightDp = (previewHeightDp - deltaDp).coerceIn(140f, 640f)
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(42.dp)
+                                            .height(4.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(colors.hairline),
+                                    )
+                                }
+                            } else if (!terminalTypingMode) {
+                                FlintHorizontalHairline()
+                            }
                             WebPreviewPane(
                                 initialUrl = config.webPreviewUrl,
-                                onClose = { previewOpen = false },
-                                modifier = if (isCompact) {
-                                    Modifier.weight(1.4f).fillMaxWidth()
-                                } else {
-                                    Modifier.height(260.dp).fillMaxWidth()
+                                activeDistro = activeDistro,
+                                guiBackend = config.guiBackend,
+                                expanded = previewExpanded,
+                                onToggleExpand = { previewExpanded = !previewExpanded },
+                                onClose = {
+                                    previewOpen = false
+                                    previewExpanded = false
+                                },
+                                modifier = when {
+                                    terminalTypingMode -> Modifier.height(0.dp).fillMaxWidth()
+                                    previewExpanded -> Modifier.weight(1f).fillMaxWidth()
+                                    else -> Modifier.height(previewHeightDp.dp).fillMaxWidth()
                                 },
                             )
                         }
 
-                        // Bottom Terminal / Problems Drawer
-                        if (terminalOpen) {
-                            FlintHorizontalHairline()
-                            val currentSession = activeTerminalTab()
-                            BottomPanel(
-                                selectedTab = terminalTab,
-                                onSelectTab = { terminalTab = it },
-                                onClose = { terminalOpen = false },
-                                sessions = terminalSessions,
-                                activeSessionId = currentSession?.id ?: -1,
-                                onSelectSession = { activeSessionId = it },
-                                onNewSession = { createTerminalSession(activeDistro) },
-                                onCloseSession = { closeTerminalSession(it) },
-                                lines = currentSession?.lines ?: emptyList(),
-                                input = terminalInput,
-                                onInputChange = { terminalInput = it },
-                                onClear = { currentSession?.clear() },
-                                onSubmit = {
-                                    runTerminalCommand(terminalInput)
-                                    terminalInput = ""
+                        // Real VT100/PTY Terminal Drawer (hidden when display is expanded to fullscreen; takes full space above keyboard when typing on mobile)
+                        if (terminalOpen && !(previewOpen && previewExpanded)) {
+                            if (!terminalTypingMode) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(14.dp)
+                                        .background(colors.surface1)
+                                        .pointerInput(Unit) {
+                                            detectVerticalDragGestures { _, dragAmount ->
+                                                val deltaDp = dragAmount / density
+                                                terminalHeightDp = (terminalHeightDp - deltaDp).coerceIn(130f, 540f)
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(42.dp)
+                                            .height(4.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(colors.hairline),
+                                    )
+                                }
+                            } else {
+                                FlintHorizontalHairline()
+                            }
+                            RealTerminalPane(
+                                activeDistro = activeDistro,
+                                onFocusTerminal = { terminalFocused = true },
+                                onClose = {
+                                    terminalOpen = false
+                                    terminalFocused = false
                                 },
-                                modifier = if (isCompact) {
-                                    Modifier.weight(1.3f).fillMaxWidth()
+                                modifier = if (terminalTypingMode) {
+                                    Modifier.weight(1f).fillMaxWidth()
                                 } else {
-                                    Modifier.height(240.dp).fillMaxWidth()
+                                    Modifier.height(terminalHeightDp.dp).fillMaxWidth()
                                 },
                             )
                         }
@@ -550,71 +613,72 @@ fun FlintApp() {
                     }
                 }
 
-                FlintHorizontalHairline()
-
-                // 3. Minimal Bottom Status Bar
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(26.dp)
-                        .background(colors.surface1)
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
+                // 3. Minimal Bottom Status Bar (hidden when keyboard is open on mobile so extra keys sit flush above keyboard)
+                if (!(isCompact && imeVisible)) {
+                    FlintHorizontalHairline()
                     Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(26.dp)
+                            .background(colors.surface1)
+                            .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.clickable { projectPickerOpen = true },
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            FlintIcon(
-                                type = FlintIconType.Folder,
-                                tint = colors.textMuted,
-                                size = 12.dp,
-                            )
-                            Text(
-                                text = activeProject.name,
-                                color = colors.textSecondary,
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.clickable { projectPickerOpen = true },
+                            ) {
+                                FlintIcon(
+                                    type = FlintIconType.Folder,
+                                    tint = colors.textMuted,
+                                    size = 12.dp,
+                                )
+                                Text(
+                                    text = activeProject.name,
+                                    color = colors.textSecondary,
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            }
+                            if (!isCompact) {
+                                Text(
+                                    text = LinuxRuntime.hostSummary(),
+                                    color = colors.textMuted,
+                                    fontSize = 11.sp,
+                                )
+                            }
                         }
-                        if (!isCompact) {
-                            Text(
-                                text = LinuxRuntime.hostSummary(),
-                                color = colors.textMuted,
-                                fontSize = 11.sp,
-                            )
-                        }
-                    }
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        if (activeFile != null) {
-                            Text(
-                                text = "Ln $cursorLine, Col $cursorCol",
-                                color = colors.textSecondary,
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                            )
-                            Text(
-                                text = activeFile.language.displayName,
-                                color = colors.textMuted,
-                                fontSize = 11.sp,
-                            )
-                        }
-                        if (!isCompact) {
-                            Text(
-                                text = "UTF-8",
-                                color = colors.textMuted,
-                                fontSize = 11.sp,
-                            )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            if (activeFile != null) {
+                                Text(
+                                    text = "Ln $cursorLine, Col $cursorCol",
+                                    color = colors.textSecondary,
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                                Text(
+                                    text = activeFile.language.displayName,
+                                    color = colors.textMuted,
+                                    fontSize = 11.sp,
+                                )
+                            }
+                            if (!isCompact) {
+                                Text(
+                                    text = "UTF-8",
+                                    color = colors.textMuted,
+                                    fontSize = 11.sp,
+                                )
+                            }
                         }
                     }
                 }

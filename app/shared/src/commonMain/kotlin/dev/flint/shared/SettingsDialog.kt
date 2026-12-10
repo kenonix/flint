@@ -153,9 +153,10 @@ fun SettingsDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         listOf(
-                            GuiBackend.Off to s.guiOff,
+                            GuiBackend.BuiltInDisplay to s.guiBuiltInDisplay,
                             GuiBackend.X11 to s.guiX11,
                             GuiBackend.WebPreview to s.guiWebPreview,
+                            GuiBackend.Off to s.guiOff,
                         ).forEach { (backend, label) ->
                             val selected = draft.guiBackend == backend
                             FlintStatusChip(
@@ -164,6 +165,14 @@ fun SettingsDialog(
                                 onClick = { apply(draft.copy(guiBackend = backend)) },
                             )
                         }
+                    }
+
+                    if (draft.guiBackend == GuiBackend.BuiltInDisplay) {
+                        Text(
+                            text = s.builtInDisplayTip,
+                            color = colors.textMuted,
+                            fontSize = 10.sp,
+                        )
                     }
 
                     if (draft.guiBackend == GuiBackend.X11) {

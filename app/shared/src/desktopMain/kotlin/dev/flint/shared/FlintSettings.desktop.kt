@@ -26,8 +26,8 @@ actual object FlintSettings {
         val p = loadProps()
         val langId = p.getProperty("app_language", AppLanguage.System.id)
         val language = AppLanguage.entries.firstOrNull { it.id == langId } ?: AppLanguage.System
-        val backendId = p.getProperty("gui_backend", GuiBackend.X11.id)
-        val backend = GuiBackend.entries.firstOrNull { it.id == backendId } ?: GuiBackend.X11
+        val backendId = p.getProperty("gui_backend", GuiBackend.BuiltInDisplay.id)
+        val backend = GuiBackend.entries.firstOrNull { it.id == backendId } ?: GuiBackend.BuiltInDisplay
         return FlintConfig(
             language = language,
             multiContainerEnabled = p.getProperty("multi_container", "false").toBoolean(),

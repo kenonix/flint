@@ -97,4 +97,11 @@ expect object LinuxRuntime {
 
     fun sendInput(text: String)
     fun stopCurrent()
+
+    fun isBuiltInDisplayRunning(): Boolean
+    suspend fun startBuiltInDisplay(
+        distro: LinuxDistro?,
+        onStatus: (String) -> Unit,
+    ): Result<String>
+    fun stopBuiltInDisplay()
 }

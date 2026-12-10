@@ -29,6 +29,7 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.tukaani.xz)
+            implementation(libs.termux.terminal.view)
         }
     }
 }
