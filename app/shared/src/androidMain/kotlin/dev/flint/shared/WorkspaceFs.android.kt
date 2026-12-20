@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
+import android.os.storage.StorageManager
 import java.io.File
 
 actual object WorkspaceFs {
@@ -22,7 +23,6 @@ actual object WorkspaceFs {
         appContext = context.applicationContext
         permissionRequester = onRequestStoragePermission
         loadProjects()
-        ensureStarterFiles()
     }
 
     private fun defaultWorkspaceDir(): File {
@@ -33,7 +33,7 @@ actual object WorkspaceFs {
     private fun loadProjects() {
         val ctx = appContext ?: return
         val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val defaultDir = defaultWorkspaceDir().absolutePath
+        val legacyDemoDir = File(ctx.filesDir, "workspace").absolutePath
 
         projects.clear()
         val raw = prefs.getString(KEY_PROJECTS, null)
@@ -44,19 +44,20 @@ actual object WorkspaceFs {
                 .forEach { line ->
                     val parts = line.split("|", limit = 2)
                     if (parts.size == 2) {
-                        projects.add(ProjectEntry(name = parts[0], path = parts[1]))
+                        val name = parts[0]
+                        val path = parts[1]
+                        // Drop legacy auto-created demo workspace entry
+                        if (name == "workspace (App)" && path == legacyDemoDir) return@forEach
+                        projects.add(ProjectEntry(name = name, path = path))
                     }
                 }
-        }
-        if (projects.none { it.path == defaultDir }) {
-            projects.add(0, ProjectEntry(name = "workspace (App)", path = defaultDir))
         }
 
         val savedActive = prefs.getString(KEY_ACTIVE, null)
         activePath = if (savedActive != null && projects.any { it.path == savedActive }) {
             savedActive
         } else {
-            projects.first().path
+            projects.firstOrNull()?.path.orEmpty()
         }
         saveProjects()
     }
@@ -71,16 +72,86 @@ actual object WorkspaceFs {
             .apply()
     }
 
-    private fun rootDir(): File {
-        if (activePath.isBlank()) return defaultWorkspaceDir()
+    private fun rootDir(): File? {
+        if (activePath.isBlank()) return null
         return File(activePath).apply { if (!exists()) mkdirs() }
     }
 
     actual fun rootPath(): String =
-        if (activePath.isNotBlank()) activePath else appContext?.let { File(it.filesDir, "workspace").absolutePath } ?: "/workspace"
+        if (activePath.isNotBlank()) activePath else appContext?.let { defaultWorkspaceDir().absolutePath } ?: "/workspace"
 
     actual fun storageRootPath(): String =
         Environment.getExternalStorageDirectory()?.absolutePath ?: "/storage/emulated/0"
+
+    actual fun storageRoots(): List<StorageRoot> {
+        val primaryPath = storageRootPath()
+        val roots = linkedMapOf<String, StorageRoot>()
+        roots[primaryPath] = StorageRoot(
+            label = "Internal",
+            path = primaryPath,
+            isRemovable = false,
+        )
+
+        val ctx = appContext
+        if (ctx != null) {
+            // 1. StorageManager volumes (most reliable for SD cards on Android 8-15)
+            val sm = ctx.getSystemService(Context.STORAGE_SERVICE) as? StorageManager
+            sm?.storageVolumes?.forEach { volume ->
+                if (volume.isPrimary) return@forEach
+                if (volume.state != Environment.MEDIA_MOUNTED && volume.state != Environment.MEDIA_MOUNTED_READ_ONLY) {
+                    return@forEach
+                }
+                val volPath = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    volume.directory?.absolutePath
+                } else {
+                    volume.uuid?.let { uuid ->
+                        val candidate = File("/storage/$uuid")
+                        if (candidate.isDirectory) candidate.absolutePath else null
+                    }
+                }
+                if (!volPath.isNullOrBlank() && volPath !in roots) {
+                    val desc = runCatching { volume.getDescription(ctx) }.getOrNull()?.takeIf { it.isNotBlank() }
+                    roots[volPath] = StorageRoot(
+                        label = desc ?: "SD Card",
+                        path = volPath,
+                        isRemovable = true,
+                    )
+                }
+            }
+
+            // 2. Fallback via getExternalFilesDirs(null): /storage/XXXX-XXXX/Android/data/...
+            ctx.getExternalFilesDirs(null)?.forEach { extDir ->
+                val full = extDir?.absolutePath ?: return@forEach
+                val idx = full.indexOf("/Android/data/")
+                if (idx > 0) {
+                    val volPath = full.substring(0, idx)
+                    if (volPath != primaryPath && volPath !in roots && File(volPath).isDirectory) {
+                        roots[volPath] = StorageRoot(
+                            label = "SD Card",
+                            path = volPath,
+                            isRemovable = true,
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3. Fallback scan of /storage for mounted removable volumes (e.g. /storage/XXXX-XXXX)
+        File("/storage").listFiles()?.forEach { child ->
+            if (child.isDirectory && child.name !in setOf("emulated", "self", "enc_emulated")) {
+                val volPath = child.absolutePath
+                if (volPath != primaryPath && volPath !in roots) {
+                    roots[volPath] = StorageRoot(
+                        label = "SD Card (${child.name})",
+                        path = volPath,
+                        isRemovable = true,
+                    )
+                }
+            }
+        }
+
+        return roots.values.toList()
+    }
 
     actual fun hasStoragePermission(): Boolean {
         val ctx = appContext ?: return false
@@ -97,8 +168,8 @@ actual object WorkspaceFs {
 
     actual fun listProjects(): List<ProjectEntry> = projects.toList()
 
-    actual fun activeProject(): ProjectEntry =
-        projects.find { it.path == activePath } ?: ProjectEntry("workspace", rootPath())
+    actual fun activeProject(): ProjectEntry? =
+        projects.find { it.path == activePath }
 
     actual fun addProject(path: String, customName: String?): Result<ProjectEntry> = runCatching {
         val clean = path.trim().trimEnd('/').ifEmpty { "/" }
@@ -131,11 +202,9 @@ actual object WorkspaceFs {
     }
 
     actual fun removeProject(path: String) {
-        val defaultDir = appContext?.let { File(it.filesDir, "workspace").absolutePath }
-        if (path == defaultDir) return // Keep built-in fallback workspace
         projects.removeAll { it.path == path }
         if (activePath == path) {
-            activePath = projects.firstOrNull()?.path ?: defaultDir.orEmpty()
+            activePath = projects.firstOrNull()?.path.orEmpty()
         }
         saveProjects()
     }
@@ -160,44 +229,8 @@ actual object WorkspaceFs {
         target.absolutePath
     }
 
-    actual fun ensureStarterFiles() {
-        val root = defaultWorkspaceDir()
-        if (root.listFiles()?.isNotEmpty() == true) return
-
-        val starter = mapOf(
-            "src/main.rs" to """
-                // Flint Android Workspace (/workspace/src/main.rs)
-                // Tap the Project chip in the top bar to add any folder in internal storage!
-                fn main() {
-                    println!("Hello from Flint on Android!");
-                }
-            """.trimIndent(),
-            "Cargo.toml" to """
-                [package]
-                name = "flint-demo"
-                version = "0.1.0"
-                edition = "2021"
-
-                [dependencies]
-            """.trimIndent(),
-            "notes/Main.kt" to """
-                // Kotlin sample file
-                fun main() {
-                    val targets = listOf("Android", "Linux")
-                    println("Flint IDE targets: ${'$'}targets")
-                }
-            """.trimIndent(),
-        )
-
-        starter.forEach { (rel, content) ->
-            val file = File(root, rel)
-            file.parentFile?.mkdirs()
-            file.writeText(content)
-        }
-    }
-
     actual fun listFiles(): List<DiskFileEntry> {
-        val root = rootDir()
+        val root = rootDir() ?: return emptyList()
         if (!root.exists() || !root.isDirectory) return emptyList()
         val result = mutableListOf<DiskFileEntry>()
         collect(root, root, 0, result)
@@ -227,17 +260,20 @@ actual object WorkspaceFs {
     }
 
     actual fun readFile(relativePath: String): Result<String> = runCatching {
-        File(rootDir(), relativePath).readText()
+        val root = requireNotNull(rootDir()) { "No project selected" }
+        File(root, relativePath).readText()
     }
 
     actual fun writeFile(relativePath: String, content: String): Result<Unit> = runCatching {
-        val file = File(rootDir(), relativePath)
+        val root = requireNotNull(rootDir()) { "No project selected" }
+        val file = File(root, relativePath)
         file.parentFile?.mkdirs()
         file.writeText(content)
     }
 
     actual fun deleteFile(relativePath: String): Result<Unit> = runCatching {
-        val file = File(rootDir(), relativePath)
+        val root = requireNotNull(rootDir()) { "No project selected" }
+        val file = File(root, relativePath)
         if (file.exists()) file.delete()
     }
 }

@@ -147,7 +147,6 @@ fun FlintApp(imeVisible: Boolean = false) {
 
         val workspaceFiles = remember {
             mutableStateListOf<DiskFileEntry>().apply {
-                WorkspaceFs.ensureStarterFiles()
                 addAll(WorkspaceFs.listFiles())
             }
         }
@@ -193,6 +192,10 @@ fun FlintApp(imeVisible: Boolean = false) {
         }
 
         fun createUntitledFile() {
+            if (activeProject == null) {
+                projectPickerOpen = true
+                return
+            }
             val num = workspaceFiles.size + 1
             val relPath = "src/untitled_$num.rs"
             val initial = "// Created in Flint\npub fn hello() {\n    println!(\"Hello from $relPath\");\n}\n"
@@ -230,7 +233,7 @@ fun FlintApp(imeVisible: Boolean = false) {
         var installedDistroIds by remember { mutableStateOf(LinuxRuntime.installedDistroIds()) }
         var activeDistro by remember {
             val boundId = if (config.multiContainerEnabled) {
-                FlintSettings.getProjectContainerId(activeProject.path)
+                activeProject?.path?.let { FlintSettings.getProjectContainerId(it) }
             } else {
                 null
             }
@@ -496,17 +499,32 @@ fun FlintApp(imeVisible: Boolean = false) {
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
-                                        Text(
-                                            text = s.noFileOpen,
-                                            color = colors.textSecondary,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Medium,
-                                        )
-                                        FlintStatusChip(
-                                            label = s.openQuickSearch,
-                                            icon = FlintIconType.Search,
-                                            onClick = { paletteOpen = true },
-                                        )
+                                        if (activeProject == null) {
+                                            Text(
+                                                text = s.noProjectSelected,
+                                                color = colors.textSecondary,
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Medium,
+                                            )
+                                            FlintStatusChip(
+                                                label = s.openLocalFolder,
+                                                icon = FlintIconType.Folder,
+                                                dotColor = colors.accent,
+                                                onClick = { projectPickerOpen = true },
+                                            )
+                                        } else {
+                                            Text(
+                                                text = s.noFileOpen,
+                                                color = colors.textSecondary,
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Medium,
+                                            )
+                                            FlintStatusChip(
+                                                label = s.openQuickSearch,
+                                                icon = FlintIconType.Search,
+                                                onClick = { paletteOpen = true },
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -641,7 +659,7 @@ fun FlintApp(imeVisible: Boolean = false) {
                                     size = 12.dp,
                                 )
                                 Text(
-                                    text = activeProject.name,
+                                    text = activeProject?.name ?: s.noProjectSelected,
                                     color = colors.textSecondary,
                                     fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
@@ -748,14 +766,14 @@ fun FlintApp(imeVisible: Boolean = false) {
                     installedIds = installedDistroIds,
                     activeDistro = activeDistro,
                     multiContainerEnabled = config.multiContainerEnabled,
-                    activeProjectName = activeProject.name,
+                    activeProjectName = activeProject?.name ?: s.noProjectSelected,
                     installingDistroId = installingDistroId,
                     installProgress = installProgress,
                     installError = installError,
                     onSelectActive = { distro ->
                         activeDistro = distro
                         if (config.multiContainerEnabled) {
-                            FlintSettings.setProjectContainerId(activeProject.path, distro.id)
+                            activeProject?.path?.let { FlintSettings.setProjectContainerId(it, distro.id) }
                         }
                         distroPickerOpen = false
                     },
@@ -773,7 +791,7 @@ fun FlintApp(imeVisible: Boolean = false) {
                                 installedDistroIds = LinuxRuntime.installedDistroIds()
                                 activeDistro = distro
                                 if (config.multiContainerEnabled) {
-                                    FlintSettings.setProjectContainerId(activeProject.path, distro.id)
+                                    activeProject?.path?.let { FlintSettings.setProjectContainerId(it, distro.id) }
                                 }
                             }.onFailure { err ->
                                 installError = err.message ?: "Installation failed"
@@ -857,7 +875,7 @@ fun FlintApp(imeVisible: Boolean = false) {
 
 @Composable
 private fun ExplorerSidebar(
-    activeProject: ProjectEntry,
+    activeProject: ProjectEntry?,
     files: List<DiskFileEntry>,
     activePath: String,
     onOpenProjectPicker: () -> Unit,
@@ -897,7 +915,7 @@ private fun ExplorerSidebar(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = activeProject.name,
+                    text = activeProject?.name ?: s.noProjectSelected,
                     color = colors.textPrimary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -905,7 +923,7 @@ private fun ExplorerSidebar(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = activeProject.path,
+                    text = activeProject?.path ?: s.selectProjectHint,
                     color = colors.textMuted,
                     fontSize = 10.sp,
                     fontFamily = FontFamily.Monospace,

@@ -45,14 +45,24 @@ actual object WorkspaceFs {
 
     actual fun storageRootPath(): String = System.getProperty("user.home") ?: "/"
 
+    actual fun storageRoots(): List<StorageRoot> {
+        val home = storageRootPath()
+        return buildList {
+            add(StorageRoot(label = "Home", path = home, isRemovable = false))
+            if (home != "/") {
+                add(StorageRoot(label = "/", path = "/", isRemovable = false))
+            }
+        }
+    }
+
     actual fun hasStoragePermission(): Boolean = true
 
     actual fun requestStoragePermission() {}
 
     actual fun listProjects(): List<ProjectEntry> = projects.toList()
 
-    actual fun activeProject(): ProjectEntry =
-        projects.find { it.path == activePath } ?: ProjectEntry(rootDir().name, rootDir().absolutePath)
+    actual fun activeProject(): ProjectEntry? =
+        projects.find { it.path == activePath } ?: projects.firstOrNull()
 
     actual fun addProject(path: String, customName: String?): Result<ProjectEntry> = runCatching {
         val dir = File(path.trim()).canonicalFile
@@ -104,8 +114,6 @@ actual object WorkspaceFs {
         }
         target.absolutePath
     }
-
-    actual fun ensureStarterFiles() {}
 
     actual fun listFiles(): List<DiskFileEntry> {
         val root = rootDir()

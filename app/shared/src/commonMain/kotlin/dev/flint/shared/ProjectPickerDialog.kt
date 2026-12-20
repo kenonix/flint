@@ -3,6 +3,7 @@ package dev.flint.shared
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +45,7 @@ import dev.flint.designsystem.FlintTreeRow
 @Composable
 fun ProjectPickerDialog(
     projects: List<ProjectEntry>,
-    activeProject: ProjectEntry,
+    activeProject: ProjectEntry?,
     onSelectProject: (ProjectEntry) -> Unit,
     onAddProject: (String) -> Result<ProjectEntry>,
     onRemoveProject: (ProjectEntry) -> Unit,
@@ -52,7 +53,7 @@ fun ProjectPickerDialog(
 ) {
     val colors = FlintTheme.colors
     val s = flintStrings
-    var mode by remember { mutableStateOf(0) } // 0 = Projects list, 1 = Browse folder
+    var mode by remember { mutableStateOf(if (projects.isEmpty()) 1 else 0) } // 0 = Projects list, 1 = Browse folder
     var currentDir by remember { mutableStateOf(WorkspaceFs.storageRootPath()) }
     var pathInput by remember { mutableStateOf(WorkspaceFs.storageRootPath()) }
     var newFolderName by remember { mutableStateOf("") }
@@ -61,6 +62,7 @@ fun ProjectPickerDialog(
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     val hasPermission = remember(refreshTick) { WorkspaceFs.hasStoragePermission() }
+    val storageRoots = remember(refreshTick) { WorkspaceFs.storageRoots() }
     val subdirs = remember(currentDir, refreshTick) { WorkspaceFs.listSubdirectories(currentDir) }
 
     Box(
@@ -161,53 +163,60 @@ fun ProjectPickerDialog(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    projects.forEach { project ->
-                        val isActive = project.path == activeProject.path
-                        val shape = RoundedCornerShape(8.dp)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(shape)
-                                .background(if (isActive) colors.surface2 else colors.surface0)
-                                .border(
-                                    1.dp,
-                                    if (isActive) colors.accent else colors.hairline,
-                                    shape,
-                                )
-                                .clickable { onSelectProject(project) }
-                                .padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f).padding(end = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Text(
-                                    text = project.name,
-                                    color = colors.textPrimary,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = project.path,
-                                    color = colors.textMuted,
-                                    fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                    if (projects.isEmpty()) {
+                        Text(
+                            text = s.noSavedProjects,
+                            color = colors.textMuted,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(10.dp),
+                        )
+                    } else {
+                        projects.forEach { project ->
+                            val isActive = project.path == activeProject?.path
+                            val shape = RoundedCornerShape(8.dp)
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(shape)
+                                    .background(if (isActive) colors.surface2 else colors.surface0)
+                                    .border(
+                                        1.dp,
+                                        if (isActive) colors.accent else colors.hairline,
+                                        shape,
+                                    )
+                                    .clickable { onSelectProject(project) }
+                                    .padding(10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                if (isActive) {
-                                    FlintStatusChip(label = s.active, dotColor = colors.statusSuccess)
+                                Column(
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = project.name,
+                                        color = colors.textPrimary,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = project.path,
+                                        color = colors.textMuted,
+                                        fontSize = 11.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
-                                if (!project.name.endsWith("(App)") && projects.size > 1) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (isActive) {
+                                        FlintStatusChip(label = s.active, dotColor = colors.statusSuccess)
+                                    }
                                     FlintIconButton(
                                         icon = FlintIconType.Close,
                                         onClick = { onRemoveProject(project) },
@@ -243,6 +252,40 @@ fun ProjectPickerDialog(
                             FlintStatusChip(
                                 label = s.refresh,
                                 onClick = { refreshTick++ },
+                            )
+                        }
+                    }
+                }
+
+                // Storage volume shortcuts (Internal Storage / SD Card)
+                if (storageRoots.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        storageRoots.forEach { root ->
+                            val isSelected = currentDir == root.path ||
+                                (root.path != "/" && currentDir.startsWith("${root.path}/"))
+                            val chipLabel = when {
+                                root.label == "Internal" -> s.internalStorage
+                                root.label == "SD Card" -> s.sdCard
+                                root.isRemovable && root.label.startsWith("SD Card (") ->
+                                    "${s.sdCard} ${root.label.removePrefix("SD Card ")}"
+                                else -> root.label
+                            }
+                            FlintStatusChip(
+                                label = chipLabel,
+                                icon = FlintIconType.Folder,
+                                dotColor = if (isSelected) colors.accent else null,
+                                onClick = {
+                                    currentDir = root.path
+                                    pathInput = root.path
+                                    errorMsg = null
+                                    refreshTick++
+                                },
                             )
                         }
                     }
