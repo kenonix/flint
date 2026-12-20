@@ -879,7 +879,7 @@ private fun ExplorerSidebar(
             .background(colors.surface1)
             .padding(horizontal = 8.dp, vertical = 10.dp),
     ) {
-        // OpenWork-style Workspace / Project Switcher card
+        // Workspace / Project Switcher card
         val switcherShape = RoundedCornerShape(8.dp)
         Row(
             modifier = Modifier

@@ -1,4 +1,4 @@
-/// Semantic token kind mapped to OpenWork-inspired editor syntax palette.
+/// Semantic token kind mapped to the Flint editor syntax palette.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum TokenKind {

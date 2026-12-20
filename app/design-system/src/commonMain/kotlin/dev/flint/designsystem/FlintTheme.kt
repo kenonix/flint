@@ -9,7 +9,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /**
- * OpenWork-inspired high-density dark palette:
+ * High-density dark palette:
  * subtle surface layering, 1px hairline borders, crisp syntax colors.
  */
 @Immutable

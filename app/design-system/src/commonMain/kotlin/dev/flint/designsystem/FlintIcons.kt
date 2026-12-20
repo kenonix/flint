@@ -32,7 +32,7 @@ enum class FlintIconType {
 }
 
 /**
- * Lightweight Lucide-inspired 1.5dp stroke icons matching OpenWork / Zed minimalism.
+ * Lightweight Lucide-inspired 1.5dp stroke icons matching Zed minimalism.
  */
 @Composable
 fun FlintIcon(

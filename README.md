@@ -1,6 +1,6 @@
 # Flint
 
-OpenWork 스타일의 미니멀하고 고밀도인 디자인 언어를 적용한, Zed처럼 가볍고 빠른 **Android & Linux 크로스플랫폼 IDE**.
+미니멀하고 고밀도인 디자인 언어를 적용한, Zed처럼 가볍고 빠른 **Android & Linux 크로스플랫폼 IDE**.
 
 - **UI / 플랫폼 레이어**: Kotlin Multiplatform + Compose Multiplatform (Skia)
 - **고성능 코어 엔진**: Rust 멀티스레드 워크스페이스 (`core/`)
@@ -18,7 +18,7 @@ flint/
 │   ├── flint-pty/          # 내장 터미널 PTY 인터페이스
 │   └── flint-ffi/          # C-ABI / UniFFI 네이티브 브리지
 └── app/                    # Kotlin Multiplatform (Gradle)
-    ├── design-system/      # OpenWork 스타일 테마, 1px 보더, 칩, 팔레트
+    ├── design-system/      # 미니멀 다크 테마, 1px 보더, 칩, 팔레트
     ├── editor-view/        # Skia Canvas 기반 커스텀 에디터 뷰
     ├── shared/             # 반응형 IDE 셸, 상태 관리, Rust 브리지
     ├── desktopApp/         # Linux 데스크톱 진입점
